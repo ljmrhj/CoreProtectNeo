@@ -1,5 +1,8 @@
 # CoreProtect Neo
 
+> [!IMPORTANT]
+> **AI Production Statement: This mod uses AI to participate in code writing and documentation.** AI-generated or modified content is tested and reviewed by the project maintainers, who bear the final maintenance responsibility.
+
 ## !!! WARN:THIS MOD WAS MADE BY AI !!!
 
 Chinese documentation: [README.md](README.md)
