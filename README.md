@@ -1,11 +1,11 @@
 # CoreProtect Neo
 
+English documentation: [README-en.md](README-en.md)
+
 > [!IMPORTANT]
 > **AI制作声明：本mod使用AI参与代码编写、文档编写。** AI 生成或修改的内容由项目维护者测试、审阅并承担最终维护责任。
 
 ## !!!WARN:该 mod 由 AI 制作!!!
-
-English documentation: [README-en.md](README-en.md)
 
 > CoreProtect 24.1 的 NeoForge 1.21.1 移植版：方块保护、操作记录、查询与回滚。
 >
