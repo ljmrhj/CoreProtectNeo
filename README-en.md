@@ -112,3 +112,5 @@ functionality:
 | 6 | Inspector `/co i`, purge `/co purge` | Done |
 | 7 | Lookup pagination, `/co tp`, item pickups | Done |
 | 8 | Natural changes, hoppers and dispensers, command logging, API layer, signs and skulls | **In progress**: command logging, explosions, farmland trampling and skull recording done; leaf decay/fire/pistons/fluids, hoppers, API layer and sign text pending |
+
+//TODO:Supports versions 1.20.1 Forge, 1.21.1 Fabric, and 26.1 NeoForge/Fabric
