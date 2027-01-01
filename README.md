@@ -102,3 +102,5 @@ modid：`coreprotect`　版本：`24.1-neoforge`　包名：`net.coreprotect`
 | 6 | 检查器 `/co i`、清理 `/co purge` | 已完成 |
 | 7 | 查询分页、`/co tp`、物品拾取 | 已完成 |
 | 8 | 自然变化、漏斗与发射器、指令记录、API 层、告示牌与头颅 | **进行中**：指令记录、爆炸、耕地踩踏、头颅记录已完成；树叶腐烂/火焰/活塞/流体、漏斗、API 层、告示牌文本待做 |
+
+//TODO:支持1.20.1Forge、1.21.1Fabric、26.1NeoForge/Fabric+的版本
