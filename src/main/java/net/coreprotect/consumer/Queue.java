@@ -60,17 +60,58 @@ public class Queue {
 
     /** Logs a block being broken by a player. */
     public static void queueBlockBreak(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
-        if (!Config.getGlobal().BLOCK_BREAK || state == null || MaterialUtils.isAir(state)) {
+        if (!Config.getGlobal().BLOCK_BREAK) {
+            return;
+        }
+        queueBlockBreak(playerName(player), playerUuid(player), level, pos, state);
+    }
+
+    /**
+     * Logs a block being broken by a non-player source (explosion, trampling, decay ...).
+     *
+     * <p>No config check here — the caller decides which config flag applies
+     * ({@code explosions}, {@code block-break} ...). {@code user} uses the original plugin's
+     * markers such as {@code #explosion} / {@code #tnt} / {@code #creeper}.
+     */
+    public static void queueBlockBreak(String user, ServerLevel level, BlockPos pos, BlockState state) {
+        queueBlockBreak(user, null, level, pos, state);
+    }
+
+    public static void queueBlockBreak(String user, String uuid, ServerLevel level, BlockPos pos, BlockState state) {
+        if (state == null || MaterialUtils.isAir(state)) {
             return;
         }
         final int materialId = MaterialUtils.getMaterialId(MaterialUtils.getBlockName(state), true);
-        Consumer.add(ConsumerEntry.builder(ProcessType.BLOCK_BREAK, currentTime())
-                .user(playerName(player), playerUuid(player))
+        final ConsumerEntry.Builder entry = ConsumerEntry.builder(ProcessType.BLOCK_BREAK, currentTime())
+                .user(user, uuid)
                 .position(worldName(level), pos.getX(), pos.getY(), pos.getZ())
                 .material(materialId)
                 .blockData(MaterialUtils.getBlockDataStringWithName(state))
-                .action(ACTION_REMOVED)
-                .build());
+                .action(ACTION_REMOVED);
+        applySkull(entry, level, pos);
+        Consumer.add(entry.build());
+    }
+
+    /**
+     * Head blocks: remember the skull owner (uuid string, same as the original
+     * PaperAdapter#getSkullOwner) so the consumer writes a {@code skull} row and the block row's
+     * {@code data} column points at it.
+     */
+    private static void applySkull(ConsumerEntry.Builder entry, ServerLevel level, BlockPos pos) {
+        if (level == null || !(level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SkullBlockEntity skull)) {
+            return;
+        }
+        final net.minecraft.world.item.component.ResolvableProfile profile = skull.getOwnerProfile();
+        if (profile == null) {
+            return;
+        }
+        final String owner = profile.id().map(java.util.UUID::toString)
+                .orElseGet(() -> profile.name().orElse(null));
+        if (owner == null || owner.isEmpty()) {
+            return;
+        }
+        // skin (textures property): the original PaperAdapter#getSkullSkin also returned null
+        entry.skull(owner, null);
     }
 
     /** Logs a block being placed by a player. */
@@ -79,13 +120,14 @@ public class Queue {
             return;
         }
         final int materialId = MaterialUtils.getMaterialId(MaterialUtils.getBlockName(state), true);
-        Consumer.add(ConsumerEntry.builder(ProcessType.BLOCK_PLACE, currentTime())
+        final ConsumerEntry.Builder entry = ConsumerEntry.builder(ProcessType.BLOCK_PLACE, currentTime())
                 .user(playerName(player), playerUuid(player))
                 .position(worldName(level), pos.getX(), pos.getY(), pos.getZ())
                 .material(materialId)
                 .blockData(MaterialUtils.getBlockDataStringWithName(state))
-                .action(ACTION_PLACED)
-                .build());
+                .action(ACTION_PLACED);
+        applySkull(entry, level, pos);
+        Consumer.add(entry.build());
     }
 
     /** Logs a player session (1 = login, 0 = logout). */

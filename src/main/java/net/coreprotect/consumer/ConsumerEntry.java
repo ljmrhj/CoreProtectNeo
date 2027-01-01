@@ -20,10 +20,13 @@ package net.coreprotect.consumer;
  * @param message   chat message / command string
  * @param action    CoreProtect action id (1 = removed, 0 = added, or session login/logout)
  * @param blockData raw block data string, e.g. "minecraft:oak_log[axis=y]"
+ * @param skullOwner skull owner uuid (head blocks only; null otherwise)
+ * @param skullSkin  skull skin (textures value) — not recorded yet, reserved
  */
 public record ConsumerEntry(ProcessType type, int time, String user, String uuid, String world,
                             int x, int y, int z, int materialId, int dataId, int amount,
-                            String message, int action, String blockData, byte[] blob) {
+                            String message, int action, String blockData, byte[] blob,
+                            String skullOwner, String skullSkin) {
 
     public static Builder builder(ProcessType type, int time) {
         return new Builder(type, time);
@@ -46,6 +49,8 @@ public record ConsumerEntry(ProcessType type, int time, String user, String uuid
         private int action = 0;
         private String blockData;
         private byte[] blob;
+        private String skullOwner;
+        private String skullSkin;
 
         private Builder(ProcessType type, int time) {
             this.type = type;
@@ -102,9 +107,16 @@ public record ConsumerEntry(ProcessType type, int time, String user, String uuid
             return this;
         }
 
+        /** Skull owner (uuid string, like the original PaperAdapter#getSkullOwner) + optional skin. */
+        public Builder skull(String owner, String skin) {
+            this.skullOwner = owner;
+            this.skullSkin = skin;
+            return this;
+        }
+
         public ConsumerEntry build() {
             return new ConsumerEntry(type, time, user, uuid, world, x, y, z, materialId, dataId,
-                    amount, message, action, blockData, blob);
+                    amount, message, action, blockData, blob, skullOwner, skullSkin);
         }
     }
 }

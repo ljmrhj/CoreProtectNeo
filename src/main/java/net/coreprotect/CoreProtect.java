@@ -62,7 +62,12 @@ public final class CoreProtect {
 
     private void onServerStarting(ServerStartingEvent event) {
         NeoPlatform.setServer(event.getServer());
-        ConfigHandler.path = getDataFolder().getPath() + File.separator;
+        final File dataFolder = getDataFolder();
+        ConfigHandler.path = dataFolder.getPath() + File.separator;
+
+        // Explicit startup logging: makes it obvious where the data folder lives and how far
+        // the initialisation got when something fails.
+        NeoPlatform.LOGGER.info("[CoreProtect] Data folder: {}", dataFolder.getAbsolutePath());
 
         // Load the language phrases (identical strings to the original plugin).
         Language.loadPhrases();
@@ -70,18 +75,48 @@ public final class CoreProtect {
         try {
             Consumer.initialize();
             new ListenerHandler(this);
+            NeoPlatform.LOGGER.info("[CoreProtect] Event listeners registered. Initialising config and database...");
+
             boolean started = ConfigHandler.performInitialization(true);
+
+            // Defensive: make sure a config file always exists, even if initialisation failed.
+            ensureConfigFile(dataFolder);
+
             if (started) {
+                NeoPlatform.LOGGER.info("[CoreProtect] Configuration and database ready ({} tables tracked).",
+                        ConfigHandler.databaseTables.size());
                 displayStartupMessages();
                 Consumer.startConsumer();
             }
             else {
+                NeoPlatform.LOGGER.error("[CoreProtect] Initialisation failed. See the log entries above for the "
+                        + "cause. The mod stays loaded so /co status and /co reload can be used; check the "
+                        + "database settings in {}", new File(dataFolder, "config.yml").getAbsolutePath());
                 Chat.console(Phrase.build(Phrase.ENABLE_FAILED, ConfigHandler.EDITION_NAME));
             }
         }
-        catch (Exception e) {
+        catch (Throwable e) {
             ErrorReporter.report(e);
             Chat.console(Phrase.build(Phrase.ENABLE_FAILED, ConfigHandler.EDITION_NAME));
+        }
+    }
+
+    /** Writes a default {@code config.yml} when it is missing. */
+    private void ensureConfigFile(File dataFolder) {
+        final File configFile = new File(dataFolder, "config.yml");
+        if (configFile.exists()) {
+            NeoPlatform.LOGGER.info("[CoreProtect] Config file: {}", configFile.getAbsolutePath());
+            return;
+        }
+        try {
+            final Config config = new Config();
+            config.loadDefaults();
+            config.addMissingOptions(configFile);
+            NeoPlatform.LOGGER.info("[CoreProtect] Created default config file: {}", configFile.getAbsolutePath());
+        }
+        catch (Exception e) {
+            NeoPlatform.LOGGER.error("[CoreProtect] Could not create the default config file at {}",
+                    configFile.getAbsolutePath(), e);
         }
     }
 
@@ -89,6 +124,7 @@ public final class CoreProtect {
         try {
             Consumer.stopConsumer();
             ConfigHandler.performDisable();
+            NeoPlatform.LOGGER.info("[CoreProtect] Consumer queue flushed and database closed.");
         }
         catch (Exception e) {
             ErrorReporter.report(e);

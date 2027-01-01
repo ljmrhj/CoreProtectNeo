@@ -21,6 +21,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.CommandEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 
 import java.util.Map;
 import java.util.UUID;
@@ -267,4 +269,116 @@ public class ListenerHandler {
         }
         return ItemUtils.copyStacks(stacks);
     }
+
+    // ---------------------------------------------------------------------
+    // 阶段 8：指令记录、自然变化（爆炸 / 耕地踩踏）
+    // ---------------------------------------------------------------------
+
+    /** 玩家指令记录（NeoForge 的 CommandEvent，对应原版 PlayerCommandPreprocessEvent）。 */
+    @SubscribeEvent
+    public void onCommand(CommandEvent event) {
+        final net.minecraft.commands.CommandSourceStack source = event.getParseResults().getContext().getSource();
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        // 原版 PlayerCommandPreprocessEvent#getMessage() 带前导 "/"，这里补上保持一致
+        Queue.queuePlayerCommand(player, "/" + event.getParseResults().getReader().getString());
+    }
+
+    /** 爆炸炸掉的方块：TNT / 苦力怕 / 床 / 水晶 / 凋灵 ……（用户标记同原版：#tnt / #creeper / #explosion ...） */
+    @SubscribeEvent
+    public void onExplosion(ExplosionEvent.Detonate event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        if (!net.coreprotect.config.Config.getGlobal().EXPLOSIONS) {
+            return;
+        }
+        final String user = explosionUser(event.getExplosion());
+        for (final BlockPos pos : event.getAffectedBlocks()) {
+            final BlockState state = level.getBlockState(pos);
+            if (state.isAir()) {
+                continue;
+            }
+            Queue.queueBlockBreak(user, level, pos, state);
+        }
+    }
+
+    /** 爆炸来源 -> 原版风格的 #用户名。 */
+    private static String explosionUser(net.minecraft.world.level.Explosion explosion) {
+        net.minecraft.world.entity.Entity entity = explosion.getDirectSourceEntity();
+        if (entity == null) {
+            entity = explosion.getIndirectSourceEntity();
+        }
+        if (entity == null) {
+            return "#explosion";
+        }
+        if (entity instanceof net.minecraft.world.entity.item.PrimedTnt
+                || entity instanceof net.minecraft.world.entity.vehicle.MinecartTNT) {
+            return "#tnt";
+        }
+        if (entity instanceof net.minecraft.world.entity.monster.Creeper) {
+            return "#creeper";
+        }
+        if (entity instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal) {
+            return "#end_crystal";
+        }
+        if (entity instanceof net.minecraft.world.entity.boss.wither.WitherBoss
+                || entity instanceof net.minecraft.world.entity.projectile.WitherSkull) {
+            return "#wither";
+        }
+        if (entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon
+                || entity instanceof net.minecraft.world.entity.boss.EnderDragonPart) {
+            return "#enderdragon";
+        }
+        if (entity instanceof net.minecraft.world.entity.projectile.Fireball fireball) {
+            final net.minecraft.world.entity.Entity owner = fireball.getOwner();
+            if (owner instanceof ServerPlayer player) {
+                return player.getGameProfile().getName();
+            }
+            if (owner != null) {
+                return "#" + entityTypePath(owner);
+            }
+            return "#explosion";
+        }
+        return "#" + entityTypePath(entity);
+    }
+
+    private static String entityTypePath(net.minecraft.world.entity.Entity entity) {
+        return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                .getKey(entity.getType()).getPath();
+    }
+
+    /** 踩踏耕地（BlockEvent.FarmlandTrampleEvent）：耕地 + 上方的作物一起记。 */
+    @SubscribeEvent
+    public void onFarmlandTrample(BlockEvent.FarmlandTrampleEvent event) {
+        if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        final net.minecraft.world.entity.Entity entity = event.getEntity();
+        final String user;
+        final String uuid;
+        if (entity instanceof ServerPlayer player) {
+            if (!net.coreprotect.config.Config.getGlobal().BLOCK_BREAK) {
+                return;
+            }
+            user = player.getGameProfile().getName();
+            uuid = player.getUUID().toString();
+        }
+        else if (entity != null) {
+            user = "#" + entityTypePath(entity);
+            uuid = null;
+        }
+        else {
+            return;
+        }
+        final BlockPos pos = event.getPos();
+        Queue.queueBlockBreak(user, uuid, level, pos, event.getState());
+        final BlockPos above = pos.above();
+        final BlockState aboveState = level.getBlockState(above);
+        if (!aboveState.isAir()) {
+            Queue.queueBlockBreak(user, uuid, level, above, aboveState);
+        }
+    }
+
 }

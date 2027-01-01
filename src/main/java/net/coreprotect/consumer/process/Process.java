@@ -106,8 +106,17 @@ public class Process {
             for (ConsumerEntry entry : entries) {
                 final int userId = resolveUser(connection, entry);
                 final int worldId = Queue.getWorldId(entry.world());
+                // block.data: skull row id for head blocks (the original SkullBreakLogger/SkullPlaceLogger do the same)
+                int data = 0;
+                if (entry.skullOwner() != null) {
+                    final int skullId = net.coreprotect.database.statement.SkullStatement.insert(
+                            connection, entry.time(), entry.skullOwner(), entry.skullSkin());
+                    if (skullId > 0) {
+                        data = skullId;
+                    }
+                }
                 BlockStatement.insert(statement, count++, entry.time(), userId, worldId,
-                        entry.x(), entry.y(), entry.z(), entry.materialId(), 0, null,
+                        entry.x(), entry.y(), entry.z(), entry.materialId(), data, null,
                         entry.blockData(), entry.action(), 0);
             }
             statement.executeBatch();
